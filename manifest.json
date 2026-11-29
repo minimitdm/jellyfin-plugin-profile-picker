@@ -3,6 +3,22 @@
     "guid": "28e96038-2eff-428b-bdb2-c2115837e144",
     "versions": [
       {
+        "version": "1.2.0.1",
+        "changelog": "- v1.2.0 : chaque profil gère son propre code PIN\n- manifest: v1.1.0",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/minimitdm/jellyfin-plugin-profile-picker/releases/download/v1.2.0/profile-picker_1.2.0.1.zip",
+        "checksum": "a8a10f86ddfd4141b7fba34f393cf84f",
+        "timestamp": "2026-11-29T13:50:38Z"
+      },
+      {
+        "version": "1.2.0.0",
+        "changelog": "- v1.2.0 : chaque profil gère son propre code PIN\n- manifest: v1.1.0",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/minimitdm/jellyfin-plugin-profile-picker/releases/download/v1.2.0/profile-picker_1.2.0.0.zip",
+        "checksum": "d0568662baf2d3c1734ac8d5ce8070c8",
+        "timestamp": "2026-11-29T13:50:38Z"
+      },
+      {
         "version": "1.1.0.1",
         "changelog": "- Compat : RenameUser/ChangePassword résolus à l'exécution (signatures différentes selon la version)\n- v1.1.0 : foyer automatique, Ajouter un profil, Gérer les profils\n- manifest: v1.0.1",
         "targetAbi": "12.0.0.0",
