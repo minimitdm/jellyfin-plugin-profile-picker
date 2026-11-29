@@ -83,6 +83,10 @@
                         <input is="emby-checkbox" type="checkbox" id="AllowProfileManagement" />
                         <span>Les membres d'un foyer peuvent ajouter, modifier et supprimer leurs profils (« Gérer les profils »)</span>
                     </label>
+                    <label class="checkboxContainer ppc-only-household">
+                        <input is="emby-checkbox" type="checkbox" id="AllowUserPin" />
+                        <span>Chaque profil peut définir, changer ou retirer son propre code PIN (menu utilisateur → « Mon code PIN »)</span>
+                    </label>
                     <div class="inputContainer ppc-only-household" style="max-width:260px">
                         <input is="emby-input" type="number" id="MaxProfiles" min="1" max="20" label="Profils max par foyer" />
                     </div>
@@ -183,7 +187,7 @@
         (function () {
             var pluginId = '28e96038-2eff-428b-bdb2-c2115837e144';
             var page = document.querySelector('#ProfilePickerConfigPage');
-            var bools = ['Enabled', 'AlwaysAskProfile', 'AutoHousehold', 'AllowProfileManagement', 'PinMode', 'ShowManualLogin', 'ShowQuickConnect', 'RememberMe', 'AllowUserAvatarChoice', 'AutoInject'];
+            var bools = ['Enabled', 'AlwaysAskProfile', 'AutoHousehold', 'AllowProfileManagement', 'AllowUserPin', 'PinMode', 'ShowManualLogin', 'ShowQuickConnect', 'RememberMe', 'AllowUserAvatarChoice', 'AutoInject'];
             var texts = ['Mode', 'Theme', 'Title', 'AccentColor', 'PinLength', 'MaxProfiles'];
             var users = [];
             var households = [];

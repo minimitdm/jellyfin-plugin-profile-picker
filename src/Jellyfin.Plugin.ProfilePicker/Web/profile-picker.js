@@ -489,6 +489,110 @@
         openProfileForm(p, data, null, done);
     }
 
+    // Définir / changer / retirer le code PIN du profil connecté.
+    function openPinSettings(p, data, done) {
+        closeModal();
+        var len = data.pinLength || 4;
+        modal = el('div', 'pp-modal');
+        applyTheme(modal);
+        var card = el('div', 'pp-modal-card');
+        card.appendChild(avatarNode(profileUser(p), 240));
+        card.appendChild(el('div', 'pp-modal-name', p.name));
+        card.appendChild(el('div', 'pp-modal-hint', p.hasPin
+            ? 'Ton profil est protégé par un code PIN.'
+            : 'Protège ton profil : le code sera demandé pour l\'ouvrir ou le modifier depuis un autre profil.'));
+        if (p.isAdmin) {
+            card.appendChild(el('div', 'pp-modal-hint', 'Profil administrateur : le code PIN est obligatoire pour y accéder depuis un autre profil.'));
+        }
+
+        var form = el('form', 'pp-pw-form pp-pin-form');
+        var mk = function (ph) {
+            var i = el('input', 'pp-pw');
+            i.type = 'password';
+            i.inputMode = 'numeric';
+            i.maxLength = len;
+            i.autocomplete = 'off';
+            i.placeholder = ph;
+            i.addEventListener('input', function () { i.value = i.value.replace(/\D/g, ''); });
+            form.appendChild(i);
+            return i;
+        };
+        var cur = p.hasPin ? mk('Code PIN actuel') : null;
+        var n1 = mk('Nouveau code PIN (' + len + ' chiffres)');
+        var n2 = mk('Confirme le nouveau code');
+        var err = el('div', 'pp-error');
+        err.setAttribute('role', 'alert');
+        form.appendChild(err);
+
+        var actions = el('div', 'pp-modal-actions');
+        if (p.hasPin && !p.isAdmin) {
+            var rm = el('button', 'pp-btn pp-btn-ghost pp-danger', 'Retirer le code');
+            rm.type = 'button';
+            rm.addEventListener('click', function () {
+                if (!cur.value) { err.textContent = 'Saisis ton code PIN actuel.'; cur.focus(); return; }
+                send({ CurrentPin: cur.value, RemovePin: true });
+            });
+            actions.appendChild(rm);
+        }
+        var cancel = el('button', 'pp-btn pp-btn-ghost', 'Annuler');
+        cancel.type = 'button';
+        cancel.addEventListener('click', function () { closeModal(); });
+        var ok = el('button', 'pp-btn pp-btn-primary', 'Enregistrer');
+        ok.type = 'submit';
+        actions.appendChild(cancel);
+        actions.appendChild(ok);
+        form.appendChild(actions);
+
+        function send(body) {
+            modal.classList.add('pp-busy');
+            apiCall('POST', 'ProfilePicker/MyPin', body).then(function (r) {
+                p.hasPin = !!(r && (r.hasPin || r.HasPin));
+                closeModal();
+                if (done) { done(); }
+            }, function (resp) {
+                modal.classList.remove('pp-busy');
+                readError(resp).then(function (e) {
+                    err.textContent = (e.body && (e.body.message || e.body.Message)) || ('Erreur ' + e.status);
+                    if (e.status === 422 && cur) { cur.value = ''; cur.focus(); }
+                });
+            });
+        }
+
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+            var re = new RegExp('^\\d{' + len + '}$');
+            if (cur && !cur.value) { err.textContent = 'Saisis ton code PIN actuel.'; cur.focus(); return; }
+            if (!re.test(n1.value)) { err.textContent = 'Le code doit contenir ' + len + ' chiffres.'; n1.focus(); return; }
+            if (n1.value !== n2.value) { err.textContent = 'Les deux codes ne correspondent pas.'; n2.value = ''; n2.focus(); return; }
+            send({ CurrentPin: cur ? cur.value : null, Pin: n1.value });
+        });
+        modal.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); } });
+        modal.addEventListener('click', function (e) { if (e.target === modal) { closeModal(); } });
+        card.appendChild(form);
+        modal.appendChild(card);
+        document.body.appendChild(modal);
+        setTimeout(function () { (cur || n1).focus(); }, 30);
+    }
+
+    // Ouvre « Mon code PIN » depuis le menu utilisateur / les paramètres.
+    function openMyPin() {
+        loadHousehold().then(function (data) {
+            hh.data = data;
+            var me = data && data.profiles && data.profiles.filter(function (x) { return norm(x.id) === norm(data.currentUserId); })[0];
+            if (!me) {
+                alert('Ce compte n\'est rattaché à aucun foyer.');
+                return;
+            }
+            if (!data.allowUserPin) {
+                alert('La modification du code PIN est désactivée par l\'administrateur.');
+                return;
+            }
+            openPinSettings(me, data, null);
+        }, function () {
+            alert('Impossible de charger ton profil.');
+        });
+    }
+
     function openProfileForm(p, data, currentPin, done) {
         closeModal();
         var creating = !p;
@@ -519,21 +623,20 @@
         name.value = p ? p.name : '';
         fields.appendChild(name);
 
-        var pin = el('input', 'pp-pw');
-        pin.type = 'password';
-        pin.inputMode = 'numeric';
-        pin.maxLength = pinLen;
-        pin.autocomplete = 'new-password';
-        pin.placeholder = (p && p.hasPin) ? 'Nouveau PIN (laisser vide = inchangé)' : 'PIN à ' + pinLen + ' chiffres (facultatif)';
-        fields.appendChild(pin);
-
-        var removePin = null;
-        if (p && p.hasPin && !p.isAdmin) {
-            var lbl = el('label', 'pp-check');
-            removePin = el('input'); removePin.type = 'checkbox';
-            lbl.appendChild(removePin);
-            lbl.appendChild(document.createTextNode(' Retirer le PIN'));
-            fields.appendChild(lbl);
+        var isOwn = p && norm(p.id) === norm(data.currentUserId);
+        if (isOwn && data.allowUserPin) {
+            var pinBtn = el('button', 'pp-btn pp-btn-outline pp-pin-btn', p.hasPin ? 'Modifier mon code PIN' : 'Définir un code PIN');
+            pinBtn.type = 'button';
+            pinBtn.addEventListener('click', function () {
+                openPinSettings(p, data, function () { openProfileForm(p, data, currentPin, done); });
+            });
+            fields.appendChild(pinBtn);
+        } else if (p) {
+            fields.appendChild(el('div', 'pp-modal-hint pp-left', p.hasPin
+                ? 'Profil protégé par un code PIN (modifiable uniquement depuis ce profil).'
+                : 'Seul ce profil peut définir son code PIN.'));
+        } else {
+            fields.appendChild(el('div', 'pp-modal-hint pp-left', 'Le nouveau profil pourra définir son propre code PIN ensuite.'));
         }
         head.appendChild(fields);
         card.appendChild(head);
@@ -603,17 +706,12 @@
         save.addEventListener('click', function () {
             var v = name.value.trim();
             if (!v) { err.textContent = 'Indique un nom.'; name.focus(); return; }
-            if (pin.value && !new RegExp('^\\d{' + pinLen + '}$').test(pin.value)) {
-                err.textContent = 'Le PIN doit contenir ' + pinLen + ' chiffres.'; pin.focus(); return;
-            }
             modal.classList.add('pp-busy');
             var req = creating
-                ? apiCall('POST', 'ProfilePicker/Profiles', { Name: v, AvatarId: chosenAvatar, Pin: pin.value || null })
+                ? apiCall('POST', 'ProfilePicker/Profiles', { Name: v, AvatarId: chosenAvatar })
                 : apiCall('POST', 'ProfilePicker/Profiles/' + p.id + '/Update', {
                     Name: v !== p.name ? v : null,
                     AvatarId: chosenAvatar,
-                    Pin: pin.value || null,
-                    RemovePin: removePin ? removePin.checked : null,
                     CurrentPin: currentPin
                 });
             req.then(function () { closeModal(); done(); }, fail);
@@ -752,46 +850,65 @@
         });
     }
 
-    // « Changer de profil » dans le menu utilisateur (nouvelle interface) et la page Paramètres (ancienne).
+    // « Changer de profil » et « Mon code PIN » dans le menu utilisateur (nouvelle interface)
+    // et la page Paramètres (ancienne interface).
+    function menuItem(list, ref, cls, icon, text, onClick) {
+        var li = el('li', (ref ? ref.className : '') + ' pp-switch-item ' + cls);
+        li.setAttribute('role', 'menuitem');
+        li.tabIndex = -1;
+        var ic = el('span', 'material-icons pp-switch-icon', icon);
+        ic.setAttribute('aria-hidden', 'true');
+        li.appendChild(ic);
+        li.appendChild(el('span', null, text));
+        li.addEventListener('click', function () {
+            list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            var backdrop = document.querySelector('#app-user-menu .MuiBackdrop-root');
+            if (backdrop) {
+                backdrop.click();
+            }
+            onClick();
+        });
+        return li;
+    }
+
+    function prefsLink(cls, icon, text, onClick) {
+        var a = el('a', 'listItem-border ' + cls);
+        a.href = '#';
+        a.style.cssText = 'display:block;margin:0;padding:0;color:inherit;text-decoration:none';
+        a.innerHTML = '<div class="listItem"><span class="material-icons listItemIcon listItemIcon-transparent ' + icon + '" aria-hidden="true"></span>'
+            + '<div class="listItemBody"><div class="listItemBodyText"></div></div></div>';
+        a.querySelector('.listItemBodyText').textContent = text;
+        a.addEventListener('click', function (e) {
+            e.preventDefault();
+            onClick();
+        });
+        return a;
+    }
+
     function ensureSwitchEntries() {
         if (!hh.data || !hh.data.household) {
             return;
         }
+        var withPin = !!hh.data.allowUserPin;
         var list = document.querySelector('#app-user-menu [role="menu"]');
         if (list && !list.querySelector('.pp-switch-item')) {
             var ref = list.querySelector('[role="menuitem"]');
-            var li = el('li', (ref ? ref.className : '') + ' pp-switch-item');
-            li.setAttribute('role', 'menuitem');
-            li.tabIndex = -1;
-            var ic = el('span', 'material-icons pp-switch-icon', 'switch_account');
-            ic.setAttribute('aria-hidden', 'true');
-            li.appendChild(ic);
-            li.appendChild(el('span', null, 'Changer de profil'));
-            li.addEventListener('click', function () {
-                list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-                var backdrop = document.querySelector('#app-user-menu .MuiBackdrop-root');
-                if (backdrop) {
-                    backdrop.click();
-                }
-                openSwitcher();
-            });
-            list.insertBefore(li, list.firstChild);
+            var first = list.firstChild;
+            list.insertBefore(menuItem(list, ref, 'pp-mi-switch', 'switch_account', 'Changer de profil', openSwitcher), first);
+            if (withPin) {
+                list.insertBefore(menuItem(list, ref, 'pp-mi-pin', 'pin', 'Mon code PIN', openMyPin), first);
+            }
         }
 
         var prefs = activePage('myPreferencesMenuPage');
         if (prefs && !prefs.querySelector('.pp-switch-link')) {
             var anchor = prefs.querySelector('.lnkUserProfile');
             if (anchor) {
-                var a = el('a', 'listItem-border pp-switch-link');
-                a.href = '#';
-                a.style.cssText = 'display:block;margin:0;padding:0;color:inherit;text-decoration:none';
-                a.innerHTML = '<div class="listItem"><span class="material-icons listItemIcon listItemIcon-transparent switch_account" aria-hidden="true"></span>'
-                    + '<div class="listItemBody"><div class="listItemBodyText">Changer de profil</div></div></div>';
-                a.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    openSwitcher();
-                });
-                anchor.parentNode.insertBefore(a, anchor.nextSibling);
+                var after = anchor.nextSibling;
+                anchor.parentNode.insertBefore(prefsLink('pp-switch-link', 'switch_account', 'Changer de profil', openSwitcher), after);
+                if (withPin) {
+                    anchor.parentNode.insertBefore(prefsLink('pp-pin-link', 'pin', 'Mon code PIN', openMyPin), after);
+                }
             }
         }
     }
@@ -1091,7 +1208,8 @@
         base: BASE,
         openAvatarPicker: openAvatarPicker,
         applyAvatar: applyAvatar,
-        switchProfile: openSwitcher
+        switchProfile: openSwitcher,
+        myPin: openMyPin
     };
 
     getJSON(BASE + '/System/Info/Public').then(function (i) {

@@ -22,7 +22,8 @@ Deux modes :
 Par défaut (*Créer automatiquement un foyer*), **n'importe quel compte qui se connecte devient un foyer** dont il est le premier profil. Depuis l'écran « Qui regarde ? » :
 
 - **Ajouter un profil** : nom, avatar, PIN facultatif. Le plugin crée côté serveur un utilisateur Jellyfin masqué (mot de passe aléatoire), avec les mêmes médiathèques et le même contrôle parental que le compte. Chaque profil a donc son historique, ses favoris et son « Reprendre » à lui.
-- **Gérer les profils** : renommer, changer d'avatar, définir/retirer un PIN, supprimer (le PIN du profil est demandé s'il est verrouillé).
+- **Gérer les profils** : renommer, changer d'avatar, supprimer (le PIN du profil est demandé s'il est verrouillé).
+- **Mon code PIN** (menu utilisateur, page Paramètres, ou bouton dans sa propre fiche) : chaque profil définit, change ou retire **son propre** code. Le code actuel est exigé pour le changer ; personne d'autre (hors admin du serveur) ne peut le modifier. Option *Chaque profil peut définir son propre code PIN* dans la page du plugin.
 - Un profil **administrateur** ne peut être ouvert depuis un autre profil que s'il a un PIN, et ne se modifie que depuis lui-même.
 
 ![gérer](docs/gerer-profils.png)
@@ -125,6 +126,7 @@ const js = document.createElement('script'); js.src = '../ProfilePicker/Client/p
 | POST | `/ProfilePicker/Profiles` `{"Name","AvatarId","Pin"}` | membre du foyer (crée un profil) |
 | POST | `/ProfilePicker/Profiles/{id}/Update` `{"Name","AvatarId","Pin","RemovePin","CurrentPin"}` | membre du foyer |
 | POST | `/ProfilePicker/Profiles/{id}/Delete` `{"CurrentPin"}` | membre du foyer |
+| POST | `/ProfilePicker/MyPin` `{"CurrentPin","Pin","RemovePin"}` | profil connecté (son propre PIN) |
 | POST | `/ProfilePicker/Profiles/{id}/Pin` `{"Pin":"…"}` (vide = suppression) | admin |
 | GET | `/ProfilePicker/Status` · POST `/ProfilePicker/Inject` | admin |
 

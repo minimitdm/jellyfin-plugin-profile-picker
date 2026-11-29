@@ -200,20 +200,72 @@ public class ProfileManager
             await SetAvatarAsync(target, req.AvatarId).ConfigureAwait(false);
         }
 
-        if (req.RemovePin == true)
+        if (req.RemovePin == true || !string.IsNullOrEmpty(req.Pin))
         {
-            if (IsAdmin(target))
+            // Le PIN appartient au profil : seul ce profil peut le définir ou le retirer.
+            if (target != me)
             {
-                throw new ProfileException(403, "adminpin", "Un profil administrateur doit garder un PIN.");
+                throw new ProfileException(403, "pinowner", "Seul le profil concerné peut définir ou retirer son code PIN.");
             }
 
-            _households.SetPin(target, null);
+            await SetOwnPinAsync(me, req.CurrentPin, req.Pin, req.RemovePin == true, alreadyVerified: false).ConfigureAwait(false);
         }
-        else if (!string.IsNullOrEmpty(req.Pin))
+    }
+
+    /// <summary>Définit, change ou retire le PIN du profil connecté.</summary>
+    /// <param name="me">Profil connecté.</param>
+    /// <param name="currentPin">PIN actuel (obligatoire s'il en a déjà un).</param>
+    /// <param name="newPin">Nouveau PIN.</param>
+    /// <param name="remove">Retirer le PIN.</param>
+    /// <param name="alreadyVerified">PIN actuel déjà vérifié par l'appelant.</param>
+    /// <returns>Tâche.</returns>
+    public Task SetOwnPinAsync(Guid me, string? currentPin, string? newPin, bool remove, bool alreadyVerified = false)
+    {
+        if (!Config.AllowUserPin)
         {
-            ValidatePin(req.Pin);
-            _households.SetPin(target, req.Pin);
+            throw new ProfileException(403, "disabled", "La modification du code PIN est désactivée par l'administrateur.");
         }
+
+        if (GetOrCreateHousehold(me) is null)
+        {
+            throw new ProfileException(403, "nohousehold", "Ce compte n'est rattaché à aucun foyer.");
+        }
+
+        // Le PIN actuel est exigé : une session laissée ouverte ne suffit pas à changer le PIN d'un profil.
+        if (!alreadyVerified && _households.HasPin(me))
+        {
+            if (_households.LockedFor(me) is not null)
+            {
+                throw new ProfileException(429, "locked", "Trop d'essais, réessaie plus tard.");
+            }
+
+            if (!_households.VerifyPin(me, currentPin))
+            {
+                throw new ProfileException(422, "pin", "Code PIN actuel incorrect.");
+            }
+        }
+
+        if (remove)
+        {
+            if (IsAdmin(me))
+            {
+                throw new ProfileException(403, "adminpin", "Un profil administrateur doit garder un code PIN.");
+            }
+
+            _households.SetPin(me, null);
+            _logger.LogInformation("[ProfilePicker] PIN retiré par le profil {Profile}", me);
+            return Task.CompletedTask;
+        }
+
+        if (string.IsNullOrEmpty(newPin))
+        {
+            throw new ProfileException(400, "pinformat", "Indique un nouveau code PIN.");
+        }
+
+        ValidatePin(newPin);
+        _households.SetPin(me, newPin);
+        _logger.LogInformation("[ProfilePicker] PIN défini par le profil {Profile}", me);
+        return Task.CompletedTask;
     }
 
     /// <summary>Supprime un profil (et l'utilisateur Jellyfin associé).</summary>

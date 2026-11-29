@@ -26,6 +26,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Mode foyer : les membres d'un foyer peuvent créer, modifier et supprimer leurs profils.</summary>
     public bool AllowProfileManagement { get; set; } = true;
 
+    /// <summary>Mode foyer : chaque profil peut définir, changer ou retirer son propre code PIN.</summary>
+    public bool AllowUserPin { get; set; } = true;
+
     /// <summary>Nombre maximum de profils par foyer (compte inclus).</summary>
     public int MaxProfiles { get; set; } = 6;
 

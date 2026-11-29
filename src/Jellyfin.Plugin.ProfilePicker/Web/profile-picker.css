@@ -273,3 +273,10 @@ html.pp-open, html.pp-open body { overflow: hidden !important; }
 .pp-danger { color: #ff6b6b !important; margin-right: auto; }
 .pp-danger:hover { border-color: #ff6b6b !important; }
 @media (max-width: 520px) { .pp-form-head { flex-direction: column; } .pp-form-fields { width: 100%; } }
+
+/* Code PIN personnel */
+.pp-left { text-align: left; margin: 0; }
+.pp-pin-btn { align-self: flex-start; letter-spacing: .04em; text-transform: none; border-radius: 4px; }
+.pp-pin-form { gap: .6em; }
+.pp-pin-form .pp-pw { letter-spacing: .3em; text-align: center; }
+.pp-pin-form .pp-pw::placeholder { letter-spacing: normal; }

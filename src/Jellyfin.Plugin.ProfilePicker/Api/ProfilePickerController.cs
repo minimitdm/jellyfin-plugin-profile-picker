@@ -227,6 +227,7 @@ public class ProfilePickerController : ControllerBase
             CurrentUserId = me.ToString("N"),
             PinLength = Math.Clamp(c.PinLength, 4, 8),
             CanManage = c.AllowProfileManagement,
+            AllowUserPin = c.AllowUserPin,
             MaxProfiles = Math.Clamp(c.MaxProfiles, 1, 20),
             Profiles = profiles
         });
@@ -339,6 +340,18 @@ public class ProfilePickerController : ControllerBase
         {
             await _profiles.DeleteAsync(me, profileId, body?.CurrentPin).ConfigureAwait(false);
             return ToJson(new { Ok = true });
+        });
+
+    /// <summary>Définit, change ou retire le code PIN du profil connecté.</summary>
+    /// <param name="body">CurrentPin, Pin, RemovePin.</param>
+    /// <returns>JSON.</returns>
+    [HttpPost("MyPin")]
+    [Authorize]
+    public Task<ActionResult> SetMyPin([FromBody] ProfileEditRequest body)
+        => Run(async me =>
+        {
+            await _profiles.SetOwnPinAsync(me, body?.CurrentPin, body?.Pin, body?.RemovePin == true).ConfigureAwait(false);
+            return ToJson(new { Ok = true, HasPin = _households.HasPin(me) });
         });
 
     private async Task<ActionResult> Run(Func<Guid, Task<ActionResult>> action)
